@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Discover one unambiguous GSEA Filters result and DEG Analysis table across
+  workflow-generated data mounts; report matching paths when inputs conflict.
 - Permit ES and ES+RNK workflow plots to use one unambiguous
   `DEG_Analysis.csv` without `Sample_Metadata.csv`. Leading-edge heatmaps
   continue to require the matched DEG/metadata pair and now report that

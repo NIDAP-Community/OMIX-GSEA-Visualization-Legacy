@@ -31,15 +31,16 @@ adapter-contract reconciliation has SHA-256
   named-parameter panel. The adapter recursively requires exactly one
   `msigdb*.csv` or `msigdb*.rds` candidate and rejects ambiguity.
 - The required canonical `gsea_filter_results` input is a platform-managed
-  GSEA Filters result mounted below `/data/gsea_filter_results`; it is
+  GSEA Filters result; it is
   intentionally hidden from the named-parameter panel. The adapter prefers
   the stable `filtered_gsea_results.csv` output and accepts the historical RDS
-  equivalent only when no CSV is present.
+  equivalent only when no CSV is present. Workflow results are searched
+  recursively under `/data`; multiple result directories are rejected.
 - The canonical `deg_table` and `sample_metadata` inputs are exposed as an
   optional explicit pair. When both selectors are blank, the adapter resolves
-  them together from the single combined DEG Analysis asset mounted below
-  `/data/deg-training`. Supplying only one file is an error; supplying both
-  makes the pair authoritative.
+  them together from a single DEG Analysis result under `/data`, including
+  generated workflow mounts. LE panels require paired metadata; ES/RNK panels
+  can use the DEG table alone. Explicit inputs take precedence.
 - Canonical internal `output_dir` is translated to Code Ocean's `/results` and
   is not shown in the App Panel.
 - All other public and advanced canonical controls use their canonical CLI

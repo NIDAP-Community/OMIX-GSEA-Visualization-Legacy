@@ -63,11 +63,11 @@ appropriate expression values at the right of `DEG_Analysis.csv`.
 
 ## Input discovery
 
-Workflow Results are mounted below fixed named data inputs. The adapter
-searches `/data/msigdb`, `/data/gsea_filter_results`, and `/data/deg-training`
-independently and recursively for one MSigDB database, one
-`filtered_gsea_results.csv`, and one directory containing both
-`DEG_Analysis.csv` and `Sample_Metadata.csv`.
+The adapter searches `/data/msigdb` for one MSigDB database and `/data`
+recursively for one `filtered_gsea_results.csv` (or historical RDS) and one
+`DEG_Analysis.csv`, including workflow-generated mounts. A CSV and RDS in the
+same result are treated as one result, with CSV preferred. For LE heatmaps,
+`Sample_Metadata.csv` must be in the same directory as the DEG table.
 
 It stops with an explicit error if there are duplicate matches or if the DEG
 files came from different Result/Data Assets. Remove superseded attachments

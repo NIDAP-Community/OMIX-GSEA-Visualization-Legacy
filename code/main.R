@@ -449,19 +449,16 @@ find_unique_data_file <- function(label, pattern, data_root = "/data") {
 #' Resolve the filtered GSEA result.  CSV is preferred for the portable
 #' workflow contract; RDS remains accepted for historical local runs.
 find_gsea_filter_file <- function(data_root = "/data") {
-  csv_file <- find_unique_data_file(
-    label = "filtered GSEA results CSV",
-    pattern = "^filtered_gsea_results\\.csv$",
-    data_root = data_root
-  )
-  if (!is.null(csv_file)) {
-    return(csv_file)
+  candidates <- find_data_files(data_root, "^filtered_gsea_results\\.(csv|rds)$")
+  if (length(unique(dirname(candidates))) > 1L ||
+      sum(grepl("\\.csv$", candidates, ignore.case = TRUE)) > 1L ||
+      sum(grepl("\\.rds$", candidates, ignore.case = TRUE)) > 1L) {
+    stop(sprintf("ERROR: Multiple filtered GSEA results were found below %s: %s",
+                 data_root, paste(candidates, collapse = ", ")), call. = FALSE)
   }
-  find_unique_data_file(
-    label = "filtered GSEA results RDS",
-    pattern = "^filtered_gsea_results\\.rds$",
-    data_root = data_root
-  )
+  if (!length(candidates)) return(NULL)
+  csv <- candidates[grepl("\\.csv$", candidates, ignore.case = TRUE)]
+  if (length(csv)) csv[[1L]] else candidates[[1L]]
 }
 
 #' Resolve one MSigDB database supplied as its own workflow input.
@@ -495,17 +492,11 @@ find_deg_analysis_bundle <- function(
       call. = FALSE
     )
   }
+  if (length(deg_tables) > 1L) {
+    stop(sprintf("ERROR: Multiple DEG_Analysis.csv files were found below %s: %s",
+                 data_root, paste(deg_tables, collapse = ", ")), call. = FALSE)
+  }
   if (!isTRUE(require_sample_metadata)) {
-    if (length(deg_tables) > 1L) {
-      stop(
-        sprintf(
-          "ERROR: Multiple DEG_Analysis.csv files were found below %s: %s",
-          data_root,
-          paste(deg_tables, collapse = ", ")
-        ),
-        call. = FALSE
-      )
-    }
     return(list(
       directory = dirname(deg_tables[[1L]]),
       deg_table = deg_tables[[1L]],
@@ -1119,14 +1110,10 @@ resolve_heatmap_inputs <- function(config, deg_bundle) {
 
 #' Load all inputs in dependency order, minimizing unnecessary DEG processing
 load_inputs <- function(config, data_root = "/data") {
-  # Each hidden Code Ocean input has a fixed mount. Restricting discovery to
-  # its own mount prevents unrelated workflow artifacts elsewhere under /data
-  # from becoming accidental candidates.
-  dataset_roots <- list(
-    msigdb = file.path(data_root, "msigdb"),
-    gsea_filter = file.path(data_root, "gsea_filter_results"),
-    deg_bundle = file.path(data_root, "deg-training")
-  )
+  # The MSigDB asset uses its named mount. Workflow-connected Results can be
+  # mounted under generated names, so resolve the uniquely named handoff files
+  # across data_root and reject ambiguous candidates.
+  dataset_roots <- list(msigdb = file.path(data_root, "msigdb"))
 
   msigdb_path <- config$msigdb_database %||%
     find_msigdb_file(dataset_roots$msigdb)
@@ -1145,7 +1132,7 @@ load_inputs <- function(config, data_root = "/data") {
   cat(sprintf("  MSigDB database: %s\n", msigdb_path))
 
   gsea_filter_path <- config$gsea_filter_results %||%
-    find_gsea_filter_file(dataset_roots$gsea_filter)
+    find_gsea_filter_file(data_root)
   if (is.null(gsea_filter_path)) {
     stop(
       "ERROR: filtered_gsea_results.csv not found. Attach one GSEA Filter Result or provide --gsea_filter_results.",
@@ -1153,6 +1140,7 @@ load_inputs <- function(config, data_root = "/data") {
     )
   }
   gsea_filter <- read_gsea_filter(gsea_filter_path)
+  cat(sprintf("  GSEA Filter file: %s\n", gsea_filter_path))
   cat(sprintf("  GSEA Filter rows: %d, columns: %d\n", nrow(gsea_filter), ncol(gsea_filter)))
 
   selection <- resolve_selection(gsea_filter, config)
@@ -1175,7 +1163,7 @@ load_inputs <- function(config, data_root = "/data") {
     explicit_deg_inputs
   } else {
     find_deg_analysis_bundle(
-      dataset_roots$deg_bundle,
+      data_root,
       require_sample_metadata = require_sample_metadata
     )
   }
