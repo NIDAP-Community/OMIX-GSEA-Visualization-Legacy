@@ -54,10 +54,12 @@ DEG table, and an LE heatmap cannot use an unpaired DEG table.
 ## Use in Code Ocean
 
 Attach the three inputs above, then choose the pathway selection and display
-settings in the app panel. Workflow Results may mount in generated
-subdirectories below each named data input. The adapter searches recursively
-within `/data/msigdb`, `/data/gsea_filter_results`, and `/data/deg-training`
-independently, so a file from one input cannot be selected for another.
+settings in the app panel. The adapter searches `/data/msigdb` for the
+database and recursively searches `/data` for the uniquely named filtered
+GSEA and DEG result files, including workflow-generated mounts. It rejects
+multiple matching results and reports their paths. A filtered CSV and RDS in
+the same result count as one result; the CSV is used. For LE heatmaps the
+metadata must be in the same folder as the DEG table.
 
 The input bundle may also contain the DEG run summary and diagnostic images.
 Those provenance files are preserved but ignored by the visualization step.

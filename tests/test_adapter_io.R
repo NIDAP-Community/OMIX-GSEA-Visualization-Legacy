@@ -94,4 +94,54 @@ stopifnot(
   grepl("MSigDB_copy.csv", conditionMessage(ambiguous), fixed = TRUE)
 )
 
+# Workflow results can be mounted under opaque directory names rather than
+# the standalone capsule's named dataset mounts.
+workflow_dir <- file.path(fixture_root, "workflow-generated-result")
+dir.create(workflow_dir)
+workflow_gsea <- file.path(workflow_dir, basename(gsea))
+workflow_deg_dir <- file.path(fixture_root, "workflow-generated-deg")
+dir.create(workflow_deg_dir)
+workflow_deg <- file.path(workflow_deg_dir, basename(deg))
+workflow_metadata <- file.path(workflow_deg_dir, basename(metadata))
+stopifnot(file.rename(gsea, workflow_gsea), file.rename(deg, workflow_deg),
+          file.rename(metadata, workflow_metadata))
+stopifnot(identical(find_gsea_filter_file(fixture_root), workflow_gsea))
+workflow_rds <- file.path(workflow_dir, "filtered_gsea_results.rds")
+saveRDS(data.frame(contrast = "B-A"), workflow_rds)
+stopifnot(identical(find_gsea_filter_file(fixture_root), workflow_gsea))
+workflow_bundle <- find_deg_analysis_bundle(fixture_root)
+stopifnot(identical(workflow_bundle$deg_table, workflow_deg),
+          identical(workflow_bundle$sample_metadata, workflow_metadata))
+file.copy(workflow_gsea, gsea)
+ambiguous_gsea <- tryCatch(find_gsea_filter_file(fixture_root), error = identity)
+stopifnot(inherits(ambiguous_gsea, "error"),
+          grepl(gsea, conditionMessage(ambiguous_gsea), fixed = TRUE),
+          grepl(workflow_gsea, conditionMessage(ambiguous_gsea), fixed = TRUE))
+file.copy(workflow_deg, deg)
+ambiguous_deg <- tryCatch(find_deg_analysis_bundle(fixture_root), error = identity)
+stopifnot(inherits(ambiguous_deg, "error"),
+          grepl(deg, conditionMessage(ambiguous_deg), fixed = TRUE),
+          grepl(workflow_deg, conditionMessage(ambiguous_deg), fixed = TRUE))
+
+unlink(c(gsea, deg))
+unlink(file.path(duplicate_dir, "MSigDB_copy.csv"))
+read_gsea_filter <- function(path) {
+  stopifnot(identical(path, workflow_gsea))
+  data.frame(contrast = "B-A")
+}
+resolve_selection <- function(gsea_filter, config) list(selected_rows = gsea_filter)
+restore_msigdb_membership <- function(rows, path) rows
+load_deg_table_as_ranked_stats <- function(path, contrasts) {
+  stopifnot(identical(path, workflow_deg), identical(contrasts, "B-A"))
+  list()
+}
+resolve_heatmap_inputs <- function(config, bundle) {
+  stopifnot(identical(bundle$sample_metadata, workflow_metadata))
+  list(batch_result = NULL, plots_to_include = config$plots_to_include)
+}
+inputs <- load_inputs(list(msigdb_database = NULL, gsea_filter_results = NULL,
+                           deg_table = NULL, sample_metadata = NULL,
+                           plots_to_include = "ES+RNK+LE"), fixture_root)
+stopifnot(identical(inputs$selected_rows$contrast, "B-A"))
+
 message("GSEA Visualization adapter I/O checks passed")
